@@ -27,7 +27,6 @@ public final class AttackController {
     private final CooldownManager cooldown = new CooldownManager();
     private final TargetManager targets = new TargetManager();
     private final CritBrain brain = new CritBrain();
-    private final ReactionDelay reaction = new ReactionDelay();
     private final TriggerBotDiagnostics diagnostics = new TriggerBotDiagnostics();
 
     private State state = State.DISABLED;
@@ -62,7 +61,6 @@ public final class AttackController {
         block_sprint = config.enabled
                 && game.block_reason(client) == null
                 && targets.evaluate(client, config).ok()
-                && !reaction.waiting(client.world == null ? 0L : client.world.getTime())
                 && brain.needs_sprint_off(game.snapshot(client, player,
                         CooldownManager.sanitize(cooldown.read(player, 1.5F))));
 
@@ -93,7 +91,6 @@ public final class AttackController {
             brain.reset();
             cooldown.reset();
             targets.reset();
-            reaction.reset();
             diagnostics.new_session();
             diagnostics.count(Counter.SESSION_CHANGES);
             diagnostics.note("session changed (player or world replaced): state cleared");
@@ -126,9 +123,7 @@ public final class AttackController {
         } else {
             target = new TargetManager.Result(null, TargetManager.Verdict.NO_HIT, Double.NaN, false);
         }
-        TargetManager.Change target_change = targets.track(target);
-        reaction.observe(target_change, world_time);
-        diagnostics.target(target_change, target);
+        diagnostics.target(targets.track(target), target);
 
         RotationValidator.Result rotation = null;
         CritBrain.Move move = CritBrain.Move.WAIT;
@@ -141,9 +136,6 @@ public final class AttackController {
             boolean none = target.verdict() == TargetManager.Verdict.NO_HIT;
             next = none ? State.NO_TARGET : State.TARGET_REJECTED;
             refusal = none ? "no_target" : "target:" + target.verdict();
-        } else if (!reaction.ready(world_time)) {
-            next = State.POSITIONING;
-            refusal = "reaction_delay";
         } else {
             rotation = RotationValidator.validate(player, target.entity());
             if (!rotation.ok()) {
@@ -173,7 +165,7 @@ public final class AttackController {
         }
 
         transition(next, refusal != null ? refusal : "attack " + move);
-        diagnostics.tick(world_time, state, blocked, target, rotation_note, charge, frame, crit);
+        diagnostics.tick(world_time, state, blocked, target, rotation_note, charge, frame, crit, game.game_fall_distance());
         status = describe(frame, target, blocked, crit, world_time);
     }
 
@@ -237,7 +229,6 @@ public final class AttackController {
         brain.reset();
         cooldown.reset();
         targets.reset();
-        reaction.reset();
         game.reset();
         diagnostics.reset_all();
         last_hit = "";

@@ -10,7 +10,7 @@ public final class CritBrain {
 
     /**
      * Everything the decision depends on, read from the live player.
-     * fall_distance is the game's own Entity.fallDistance, not a client-side estimate.
+     * fall_distance is the downward movement tracked since the player left the ground.
      */
     public record Frame(boolean on_ground, boolean jump_held,
                         boolean in_water, boolean in_lava, boolean climbing, boolean riding, boolean flying,

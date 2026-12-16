@@ -124,13 +124,13 @@ public final class TriggerBotDiagnostics {
     /** Per-tick line, written only when its content changed. */
     public void tick(long world_time, Enum<?> state, String eligibility,
                      TargetManager.Result target, String rotation, float charge,
-                     CritBrain.Frame frame, CritBrain.Verdict crit) {
+                     CritBrain.Frame frame, CritBrain.Verdict crit, double game_fall) {
         if (!debug()) return;
         String line = String.format(Locale.ROOT,
-                "state=%s | eligible=%s | %s | rotation=%s | charge=%.1f%s | crit=%s | ground=%b sprint=%b blocked=%b fall=%.2f vy=%.2f",
+                "state=%s | eligible=%s | %s | rotation=%s | charge=%.1f%s | crit=%s | ground=%b sprint=%b blocked=%b fall=%.2f game_fall=%.2f vy=%.2f",
                 state, eligibility == null ? "yes" : "no(" + eligibility + ")", describe(target), rotation,
                 charge, charge >= CritBrain.CHARGE_READY ? "(ready)" : "", crit,
-                frame.on_ground(), frame.sprinting(), frame.crit_blocked(), frame.fall_distance(), frame.velocity_y());
+                frame.on_ground(), frame.sprinting(), frame.crit_blocked(), frame.fall_distance(), game_fall, frame.velocity_y());
         if (line.equals(last_tick_line)) return;
         last_tick_line = line;
         LOG.info("tick {} | {}", world_time, line);

@@ -9,10 +9,23 @@ import net.minecraft.entity.effect.StatusEffects;
 public final class GameStateManager {
     private ClientPlayerEntity tracked_player;
     private ClientWorld tracked_world;
+    // Own fall tracking: total downward movement since the player left the ground, in blocks.
+    // Entity.fallDistance is kept only for comparison in the debug log: on the client it can stay 0
+    // while the player is falling, which made every crit read as "взлёт".
+    private float fall_height;
+    private double last_y = Double.NaN;
+    private double game_fall_distance;
 
     public void reset() {
         tracked_player = null;
         tracked_world = null;
+        fall_height = 0.0F;
+        last_y = Double.NaN;
+        game_fall_distance = 0.0;
+    }
+
+    public double game_fall_distance() {
+        return game_fall_distance;
     }
 
     /** null = the bot may act this tick, otherwise the reason it may not. */
@@ -20,7 +33,6 @@ public final class GameStateManager {
         ClientPlayerEntity player = client.player;
         if (player == null) return "no_player";
         if (client.world == null) return "no_world";
-        if (!client.isInSingleplayer()) return "singleplayer_only";
         if (client.interactionManager == null) return "no_interaction_manager";
         if (client.getNetworkHandler() == null) return "no_connection";
         if (client.currentScreen != null) return "screen_open";
@@ -41,10 +53,22 @@ public final class GameStateManager {
         boolean changed = player != tracked_player || client.world != tracked_world;
         tracked_player = player;
         tracked_world = client.world;
+        if (changed) {
+            fall_height = 0.0F;
+            last_y = Double.NaN;
+        }
+        double y = player.getY();
+        if (player.isOnGround() || crit_blocked(player)) {
+            fall_height = 0.0F;
+        } else if (y < last_y) {
+            fall_height += (float) (last_y - y);
+        }
+        last_y = y;
+        game_fall_distance = player.fallDistance;
         return changed;
     }
 
-    /** Live values only; fall_distance is the game's Entity.fallDistance. */
+    /** Live values; fall_distance is the tracked downward movement since leaving the ground. */
     public CritBrain.Frame snapshot(MinecraftClient client, ClientPlayerEntity player, float charge) {
         return new CritBrain.Frame(
                 player.isOnGround(),
@@ -59,7 +83,18 @@ public final class GameStateManager {
                 player.hasStatusEffect(StatusEffects.LEVITATION),
                 player.isSprinting(),
                 player.getVelocity().y,
-                player.fallDistance,
+                fall_height,
                 charge);
+    }
+
+    private static boolean crit_blocked(ClientPlayerEntity player) {
+        return player.isTouchingWater()
+                || player.isInLava()
+                || player.isClimbing()
+                || player.hasVehicle()
+                || player.getAbilities().flying
+                || player.hasStatusEffect(StatusEffects.BLINDNESS)
+                || player.hasStatusEffect(StatusEffects.SLOW_FALLING)
+                || player.hasStatusEffect(StatusEffects.LEVITATION);
     }
 }
